@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Alison: Fuga em Alta Velocidade</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <div class="scanline"></div>
+    <div class="vignette"></div>
+    <div id="slowMotionOverlay" class="slow-motion-overlay"></div>
+
+    <!-- Painel de Marchas -->
+    <div id="gearPanel" class="gear-panel hidden">
+        <div class="gear-title">CAMBIO</div>
+        <div class="gear-display" id="gearDisplay">
+            <div class="gear-item" data-gear="5">5</div>
+            <div class="gear-item" data-gear="4">4</div>
+            <div class="gear-item" data-gear="3">3</div>
+            <div class="gear-item" data-gear="2">2</div>
+            <div class="gear-item" data-gear="1">1</div>
+            <div class="gear-item neutral active" data-gear="0">N</div>
+            <div class="gear-item" data-gear="-1">R</div>
+        </div>
+        <div class="gear-rpm-bar">
+            <div class="gear-rpm-fill" id="gearRpmBar"></div>
+        </div>
+        <div class="gear-hint">
+            <span>Q</span> SUBIR <span>E</span> DESCER
+        </div>
+    </div>
+
+    <!-- Tela Inicial -->
+    <div id="startScreen" class="screen">
+        <h1 class="title-glitch mb-4">ALISON</h1>
+        <p class="neon-text-blue text-2xl mb-2">FUGA EM ALTA VELOCIDADE</p>
+        <div class="text-gray-400 mb-8 text-center max-w-lg space-y-2">
+            <p>Use <span class="neon-text-yellow">← →</span> ou <span class="neon-text-yellow">A D</span> para dirigir</p>
+            <p><span class="neon-text-green">↑</span> ou <span class="neon-text-green">W</span> para acelerar | <span class="neon-text-red">↓</span> ou <span class="neon-text-red">S</span> para frear</p>
+            <p>Pressione <span class="neon-text-purple">ESPAÇO</span> para NITRO!</p>
+            <p class="neon-text-yellow mt-4">CAMBIO MANUAL: <span class="text-white">Q</span> (Subir) | <span class="text-white">E</span> (Descer)</p>
+            <p class="neon-text-red mt-4">❤️ Coração: +1 Vida (a cada 2 min)</p>
+            <p class="neon-text-blue">🛡️ Escudo: Proteção (a cada 1 min)</p>
+            <p class="neon-text-yellow">🔧 Ferramenta: Repara o carro quando danificado</p>
+            <p class="text-gray-500 text-sm mt-2">⚠️ Ao bater, peças voam e precisa reparar!</p>
+            <p class="neon-text-green text-sm">🚗💨 Quando o TETO sair, revela Alison com capacete!</p>
+            <p class="neon-text-purple text-sm mt-2">🔊 Som do motor ativo! Acelere e ouça!</p>
+        </div>
+        <button class="btn" onclick="startGame()">Iniciar Fuga</button>
+    </div>
+
+    <!-- Tela de Game Over -->
+    <div id="gameOverScreen" class="screen hidden">
+        <h1 class="text-6xl text-red-600 mb-4" style="text-shadow: 0 0 20px red;">CAPTURADA!</h1>
+        <p class="neon-text-blue text-2xl mb-4">Tempo de Fuga: <span id="finalTime" class="neon-text-yellow">0</span>s</p>
+        <p class="neon-text-blue text-xl mb-4">Distância: <span id="finalDistance" class="neon-text-yellow">0</span>m</p>
+        <p class="text-gray-400 mb-8" id="captureReason">Você perdeu todas as vidas!</p>
+        <button class="btn" onclick="restartGame()">Tentar Novamente</button>
+    </div>
+
+    <!-- Canvas do Jogo -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- HUD -->
+    <div id="hud" class="ui-overlay hidden">
+        <div class="flex justify-between items-start">
+            <div>
+                <div class="hud-text neon-text-yellow text-3xl">DISTÂNCIA</div>
+                <div id="distanceDisplay" class="hud-text neon-text-yellow text-4xl">0m</div>
+                
+                <div class="mt-4">
+                    <div class="hud-text neon-text-red text-xl mb-2">VIDAS</div>
+                    <div class="flex gap-2" id="livesDisplay">
+                        <span class="life-heart">❤️</span>
+                        <span class="life-heart">❤️</span>
+                        <span class="life-heart">❤️</span>
+                    </div>
+                </div>
+
+                <div class="mt-2" id="carStatus" style="display: none;">
+                    <div class="hud-text neon-text-red text-lg">🔧 CARRO DANIFICADO!</div>
+                </div>
+
+                <div class="mt-4">
+                    <div class="hud-text neon-text-green text-xl">RPM</div>
+                    <div class="rpm-container">
+                        <div id="rpmBar" class="rpm-bar" style="width: 0%"></div>
+                    </div>
+                    <div id="rpmText" class="hud-text text-white text-sm mt-1">0 RPM</div>
+                </div>
+            </div>
+            
+            <div class="text-center">
+                <div class="hud-text neon-text-red text-2xl">NÍVEL DE PROCURA</div>
+                <div class="wanted-level" id="wantedStars">
+                    <span class="star">★</span>
+                </div>
+                
+                <div class="mt-4 shield-indicator" id="shieldContainer" style="opacity: 0.3;">
+                    <span class="text-4xl">🛡️</span>
+                    <span class="hud-text neon-text-blue text-xl">ESCUDO</span>
+                </div>
+                <div id="shieldTimer" class="hud-text neon-text-blue text-lg hidden">30s</div>
+            </div>
+            
+            <div class="text-right">
+                <div class="hud-text neon-text-blue text-3xl">TEMPO</div>
+                <div id="timeDisplay" class="hud-text neon-text-blue text-4xl">0s</div>
+            </div>
+        </div>
+        
+        <div class="flex justify-between items-end">
+            <div>
+                <div class="hud-text text-white text-xl">VELOCIDADE</div>
+                <div class="w-64 h-6 bg-gray-800 border-2 border-white mt-2 relative overflow-hidden">
+                    <div id="speedBar" class="h-full bg-gradient-to-r from-green-500 via-yellow-500 to-red-600 transition-all duration-200" style="width: 0%"></div>
+                </div>
+                <div id="speedText" class="hud-text neon-text-yellow text-2xl mt-1">0 km/h</div>
+                
+                <div class="mt-4">
+                    <div class="hud-text neon-text-purple text-xl">NITRO <span class="text-sm">(ESPAÇO)</span></div>
+                    <div class="nitro-bar-container">
+                        <div id="nitroBar" class="nitro-bar" style="width: 100%"></div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="text-right">
+                <div class="hud-text text-gray-400 text-sm">COMBO</div>
+                <div id="comboDisplay" class="hud-text neon-text-yellow text-3xl">x1</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="damageWarning" class="damage-warning hidden">DANO CRÍTICO!</div>
+    <div id="repairWarning" class="repair-needed hidden">PEGUE A 🔧 FERRAMENTA!</div>
+    <div id="audioIndicator" class="audio-indicator hidden">🔊 MOTOR ATIVO</div>
+
+    <script src="script.js"></script>
+</body>
+</html>
